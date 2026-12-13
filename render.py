@@ -16,7 +16,7 @@ MOTTO = 'Breaking things before production does'
 W, H = 1200, 460
 SS = 3
 MINT = '#79ffdb'
-FRAMES = 144
+FRAMES = 56
 
 
 def metrics():
@@ -75,8 +75,8 @@ def background(stats):
         draw.polygon(pts([(u,100),(u+10,78),(u+17,78),(u+7,100)]),fill=c)
     for i,char in enumerate(ROLE):
         label(121+i*14.7,96,char,font(20,mono=True),MINT)
-
-
+    display = font(91,700)
+    label(58,205,USER,display,'#f3f7ff')
     label(64,259,MOTTO,font(29,430),'#bbc9de')
     line([(65,308),(646,308)], '#2b3549',1)
     for i,(name,n) in enumerate(zip(['Projects','Stars','Forks'],stats)):
@@ -155,164 +155,26 @@ def render(scene,phase):
     return ImageChops.add(ImageChops.add(layer,glow.point(lambda a:a*0.57)),halo.point(lambda a:a*0.5))
 
 
-def panel(base, state):
-    """A fictional C# boundary check. No project source or CI results are read."""
-    im = base.crop((690, 0, W, H)).resize(((W-690)*SS,H*SS))
-    d = ImageDraw.Draw(im)
-    def box(x,y,a,b,r,fill,stroke=None):
-        d.rounded_rectangle(tuple(i*SS for i in (x,y,a,b)), r*SS, fill, stroke, SS)
-    def text(x,y,s,col,size=21):
-        d.text((x*SS,y*SS),s,font=font(size,mono=True),fill=col,anchor='ls')
-    edge = '#304058'
-    gray = '#91a8c4'
-    white = '#e3ebff'
-    red = '#ff819b'
-    lilac = '#beabff'
-    blue = '#71ccff'
-    box(13,41,467,419,17,'#0d1525',edge)
-    box(14,107,466,108,0,edge)
-    box(14,340,466,341,0,edge)
-    text(40,82,'C#',lilac,22)
-    text(85,82,'Battery.cs',white,22)
-    for i in range(3):
-        x = 399+i*19
-        box(x,71,x+8,79,4,[MINT,blue,lilac][i])
-    if state != 'scan':
-        box(14,255,466,294,0,'#331c2e' if state=='fail' else '#0c302f')
-        box(14,255,17,294,0,red if state=='fail' else MINT)
-    lines = [
-        [('bool ',lilac),('Valid',blue),('(',white),('int ',lilac),('level)',white)],
-        [('{',gray)],
-        [('  return ',lilac),('level >= ',white),('0',MINT)],
-        [('      && level ',white),('<= ' if state=='pass' else '< ',{'scan':white,'fail':red,'pass':MINT}[state]),('100',MINT),(';',white)],
-        [('}',gray)]
-    ]
-    mono = font(24, mono=True)
-    for i,row in enumerate(lines):
-        y = 155+42*i
-        text(39,y,str(i+1),'#738ba8',19)
-        x = 81*SS
-        for token, color in row:
-            d.text((round(x),y*SS),token,font=mono,fill=color,anchor='ls')
-            x += mono.getlength(token)
-    if state == 'fail':
-        box(295,286,314,288,0,red)
-    if state == 'scan':
-        text(40,387,'TEST',blue,21)
-        text(126,387,'0% to 100% inclusive',gray,21)
-    else:
-        fail = state == 'fail'
-        text(40,387,'FAIL' if fail else 'PASS',red if fail else MINT,21)
-        text(126,387,'Valid(100) = '+('false' if fail else 'true'),white,21)
-    return im.resize((W-690,H),Image.Resampling.LANCZOS)
-
-
-def beam(im, y, x0, x1):
-    """Horizontal laser with a narrow hot core and a soft cyan falloff."""
-    yy,xx = np.ogrid[-40:41, 0:x1-x0]
-    spread = np.sin(np.pi*xx/(x1-x0))**0.38
-    energy = (1.8*np.exp(-(yy/1.35)**2)+0.61*np.exp(-abs(yy)/9))*spread
-    color = np.clip(energy[...,None]*[96,245,245],0,255).astype('uint8')
-    area = (x0,y-40,x1,y+41)
-    im.paste(ImageChops.add(im.crop(area),Image.fromarray(color)),area)
-
-
-def lettering():
-    mask = Image.new('L',(690*SS,300*SS))
-    ImageDraw.Draw(mask).text((58*SS,205*SS),USER,255,font(91,700),anchor='ls')
-    mask = mask.resize((690,300),Image.Resampling.LANCZOS)
-    y,x = np.where(np.asarray(mask)>150)
-    rng = np.random.default_rng(107)
-    idx = rng.choice(len(x),size=min(3800,len(x)),replace=False)
-    x,y = x[idx],y[idx]
-    return mask, (x,y,rng.uniform(0,1,len(x)),rng.normal(size=len(x)))
-
-
-def particles(img, lettering_data, f):
-    mask, (x,y,r,z) = lettering_data
-    if f < 67 or f >= 113:
-        img.paste('#f3f7ff',(0,0,690,300),mask)
-        return
-    # The stream converges at the failed operator, then fills each letter.
-    returning = f >= 85
-    t = (f-85)/28 if returning else (85-f)/18
-    delay = 0.27*r+0.23*x/660
-    w = np.clip((t-delay)/0.5,0,1)
-    w = w*w*(3-2*w)
-    arc = np.sin(np.pi*w)
-    px = 994+(x-994)*w+arc*19*z
-    py = 274+(y-274)*w+arc*(-49+13*np.tanh(z)+11*np.sin(8*r+6*w))
-    # Bring in the solid letterforms behind the particles, left to right.
-    xs = np.arange(690)
-    alpha = np.clip((t-0.64-0.25*xs/660)/0.11,0,1)
-    alpha = alpha*alpha*(3-2*alpha)
-    visible = Image.fromarray((np.asarray(mask)*alpha).astype('uint8'))
-    img.paste('#f3f7ff',(0,0,690,300),visible)
-    light = Image.new('RGB',(W,H))
-    draw = ImageDraw.Draw(light)
-    ink = ['#94aaff','#52cfff','#77ffe2','#d6ffff'] if returning else ['#928eff','#bc9cff','#ff90b8','#fff0fc']
-    idx = np.where((w>0.001) & (w<1))[0]
-    for i in idx:
-        a,b = round(px[i]),round(py[i])
-        color = ink[(i*7)%4]
-        draw.line((a,b,a+int((1+7*r[i]**5)*arc[i]),b),fill=color,width=1+int(r[i]>.83))
-    landed = (w>=1)&(alpha[x]<1)
-    draw.point(list(zip(x[landed].tolist(),y[landed].tolist())),fill='#cdfbff')
-    glow = light.filter(ImageFilter.GaussianBlur(4))
-    img.paste(ImageChops.add(img,ImageChops.add(light,glow)))
-
-
-def animation(stats):
-    base = background(stats)
-    right = base.crop((690,0,W,H))
-    artwork = sculpture()
-    letters = lettering()
-    panels = {s:panel(base,s) for s in ('scan','fail','pass')}
-    still = ImageChops.add(right,render(artwork,0))
-    def frame(f):
-        im = base.copy()
-        if f<32 or f>=124:
-            phase = ((f+20)%FRAMES)/52
-            im.paste(ImageChops.add(right,render(artwork,phase)),(690,0))
-        elif f<45 or f>=111:
-            opening = f<45
-            y = int(460*((f-31) if opening else (123-f))/14)
-            p = panels['scan' if opening else 'pass'].copy()
-            p.paste(still.crop((0,y,W-690,H)),(0,y))
-            beam(p,y,0,W-690)
-            im.paste(p,(690,0))
-        else:
-            state = 'scan' if f<61 else ('fail' if f<85 else 'pass')
-            p = panels[state].copy()
-            if f<=61:
-                beam(p,116+10*(f-45),13,467)
-            im.paste(p,(690,0))
-        particles(im,letters,f)
-        return im
-    return frame
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--still',action='store_true')
     args = parser.parse_args()
     stats = metrics()
     print('Original public repos, stars, forks:',stats,flush=True)
-    frame = animation(stats)
+    base = background(stats)
+    scene = sculpture()
+    def frame(i):
+        result = base.copy()
+        result.paste(ImageChops.add(base.crop((690,0,W,H)),render(scene,i/FRAMES)),(690,0))
+        return result
     first = frame(0)
     first.save(ROOT/'profile.png')
     if args.still:
         return
-    # Keep the same palette throughout, including the short red and green cues.
-    samples = Image.new('RGB',(W,H*3))
-    for i,f in enumerate((0,67,99)):
-        samples.paste(frame(f),(0,i*H))
-    accents = [MINT,'#59c4ff','#a594ff','#f3f7ff','#bbc9de','#f4f7ff',
-               '#b4c3d9','#2b3549','#7bcaff','#ff819b','#331c2e','#0c302f',
-               '#0d1525','#71ccff','#beabff','#e3ebff','#91a8c4']
-    count = 255-len(accents)
-    pal = samples.quantize(colors=count,method=Image.Quantize.MEDIANCUT)
-    pal.putpalette(pal.getpalette()[:count*3]+list(b''.join(bytes.fromhex(s[1:]) for s in accents)))
+    pal = first.quantize(colors=246, method=Image.Quantize.MEDIANCUT)
+    accents = [MINT, '#59c4ff', '#a594ff', '#f3f7ff', '#bbc9de',
+               '#f4f7ff', '#b4c3d9', '#2b3549', '#7bcaff']
+    pal.putpalette(pal.getpalette()[:246*3] + list(b''.join(bytes.fromhex(x[1:]) for x in accents)))
     frames = [frame(i).quantize(palette=pal,dither=Image.Dither.NONE) for i in range(FRAMES)]
     frames[0].save(ROOT/'profile.gif',save_all=True,append_images=frames[1:],
                    duration=70,loop=0,disposal=1,optimize=True)
